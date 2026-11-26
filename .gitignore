@@ -1,0 +1,38 @@
+# Dependencies
+node_modules/
+frontend/node_modules/
+
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+env/
+venv/
+.venv/
+
+# Build outputs
+frontend/dist/
+dist/
+
+# Local data & temporary processing
+processed/
+uploads/
+sessions/
+pdf_sessions/
+document_workspace_sessions/
+replaced_images/
+*.tmp
+*.log
+
+# Environment & credentials
+.env
+.env.local
+
+# Vercel
+.vercel/
+
+# OS files
+Thumbs.db
+.DS_Store

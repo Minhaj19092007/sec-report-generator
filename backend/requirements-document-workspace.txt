@@ -1,0 +1,4 @@
+# Add these only if missing from the existing environment.
+PyMuPDF>=1.24.0
+pytesseract>=0.3.13
+opencv-python>=4.9.0
