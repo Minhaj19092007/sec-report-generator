@@ -32,7 +32,7 @@ ALLOWED_EXTENSIONS = {".docx", ".pdf"}
 MAX_GALLERY_PHOTO_FILE_SIZE = 15 * 1024 * 1024  # 15 MB per photo
 MAX_TOTAL_GALLERY_SIZE = 100 * 1024 * 1024  # 100 MB total per upload operation
 MAX_IMAGE_DIMENSION = 10000  # Max pixel dimension (width or height)
-ALLOWED_IMAGE_FORMATS = {"PNG", "JPEG", "JPG"}
+ALLOWED_IMAGE_FORMATS = {"PNG", "JPEG", "JPG", "MPO", "WEBP", "BMP", "TIFF", "JFIF"}
 
 # AI Service Configuration
 GEMINI_API_KEY = os.environ.get("GEMINI_API_KEY", "")

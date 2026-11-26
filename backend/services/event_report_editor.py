@@ -693,7 +693,29 @@ def generate_report(data: dict, files: dict) -> Path:
                     spacer.paragraph_format.space_after = Pt(12)
                     spacer.paragraph_format.space_before = Pt(12)
                 else:
-                    print(f"WARNING: Could not resolve photo file on disk: {file_id}")
+                    # Check base64 fallback from thumbnail if container was recycled
+                    b64_str = photo_item.get("thumbnail", "")
+                    if "base64," in b64_str:
+                        try:
+                            raw_b64 = b64_str.split("base64,")[1]
+                            img_stream = io.BytesIO(base64.b64decode(raw_b64))
+                            new_p = anchor.insert_paragraph_before()
+                            new_p.alignment = WD_ALIGN_PARAGRAPH.CENTER
+                            run = new_p.add_run()
+                            run.add_picture(img_stream, width=Inches(5.0))
+                            if photo_item.get("caption"):
+                                cap = anchor.insert_paragraph_before()
+                                cap.alignment = WD_ALIGN_PARAGRAPH.CENTER
+                                r2 = cap.add_run(photo_item["caption"])
+                                r2.font.size = Pt(9)
+                                r2.italic = True
+                            spacer = anchor.insert_paragraph_before()
+                            spacer.paragraph_format.space_after = Pt(12)
+                            spacer.paragraph_format.space_before = Pt(12)
+                        except Exception as b64_err:
+                            print(f"WARNING: Could not resolve photo file on disk or base64: {file_id} - {b64_err}")
+                    else:
+                        print(f"WARNING: Could not resolve photo file on disk: {file_id}")
         elif files.get("photos"):
             for (b, name) in files["photos"]:
                 tmp_p = OUTPUT_DIR / f"tmp_photo_{uuid.uuid4().hex}_{name}"

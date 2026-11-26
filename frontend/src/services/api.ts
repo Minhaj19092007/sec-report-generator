@@ -121,13 +121,74 @@ export function getDownloadPdfUrl(docId: string): string {
   return `${API_BASE}/document/${docId}/download-pdf`;
 }
 
-export async function uploadGalleryPhotos(files: File[], startOrder: number = 0): Promise<PhotoGalleryItem[]> {
-  const formData = new FormData();
-  for (const f of files) {
-    formData.append('files', f);
-    formData.append('photos', f);
+export async function optimizeImageIfNeeded(file: File): Promise<File> {
+  // If file is 3.5MB or smaller, no client-side resizing needed
+  if (file.size <= 3.5 * 1024 * 1024) {
+    return file;
   }
-  formData.append('start_order', String(startOrder));
+
+  return new Promise((resolve) => {
+    try {
+      const img = new Image();
+      const url = URL.createObjectURL(file);
+      img.onload = () => {
+        URL.revokeObjectURL(url);
+        const maxDim = 2400; // 300 DPI high-definition print quality
+        let { width, height } = img;
+
+        if (width > maxDim || height > maxDim) {
+          if (width > height) {
+            height = Math.round((height * maxDim) / width);
+            width = maxDim;
+          } else {
+            width = Math.round((width * maxDim) / height);
+            height = maxDim;
+          }
+        }
+
+        const canvas = document.createElement('canvas');
+        canvas.width = width;
+        canvas.height = height;
+        const ctx = canvas.getContext('2d');
+        if (!ctx) {
+          resolve(file);
+          return;
+        }
+
+        // Clean white background for transparency conversion
+        ctx.fillStyle = '#FFFFFF';
+        ctx.fillRect(0, 0, width, height);
+        ctx.drawImage(img, 0, 0, width, height);
+
+        canvas.toBlob(
+          (blob) => {
+            if (blob && blob.size < file.size) {
+              const cleanName = file.name.replace(/\.[^/.]+$/, '') + '.jpg';
+              resolve(new File([blob], cleanName, { type: 'image/jpeg' }));
+            } else {
+              resolve(file);
+            }
+          },
+          'image/jpeg',
+          0.92
+        );
+      };
+      img.onerror = () => {
+        URL.revokeObjectURL(url);
+        resolve(file);
+      };
+      img.src = url;
+    } catch {
+      resolve(file);
+    }
+  });
+}
+
+export async function uploadSingleGalleryPhoto(file: File, order: number = 0): Promise<PhotoGalleryItem> {
+  const optimized = await optimizeImageIfNeeded(file);
+  const formData = new FormData();
+  formData.append('files', optimized);
+  formData.append('start_order', String(order));
 
   const res = await fetch(`${API_BASE}/gallery/upload-photos`, {
     method: 'POST',
@@ -135,11 +196,45 @@ export async function uploadGalleryPhotos(files: File[], startOrder: number = 0)
   });
 
   if (!res.ok) {
-    const errorData = await res.json().catch(() => ({ detail: 'Failed to process gallery photos.' }));
-    throw new Error(errorData.detail || 'Photo upload failed.');
+    const errorData = await res.json().catch(() => ({ detail: `Upload failed for ${file.name}` }));
+    throw new Error(errorData.detail || `Upload failed for ${file.name}`);
   }
 
-  return res.json();
+  const items: PhotoGalleryItem[] = await res.json();
+  if (!items || items.length === 0) {
+    throw new Error(`Failed to process ${file.name}`);
+  }
+  return items[0];
+}
+
+export async function uploadGalleryPhotos(
+  files: File[],
+  startOrder: number = 0,
+  onProgress?: (completed: number, total: number) => void
+): Promise<PhotoGalleryItem[]> {
+  const results: PhotoGalleryItem[] = [];
+  const errors: string[] = [];
+
+  // Upload individual photos sequentially to strictly respect Vercel's 4.5MB serverless payload limit
+  for (let i = 0; i < files.length; i++) {
+    const f = files[i];
+    try {
+      const item = await uploadSingleGalleryPhoto(f, startOrder + results.length);
+      results.push(item);
+      if (onProgress) {
+        onProgress(results.length, files.length);
+      }
+    } catch (err: any) {
+      console.error(`Error uploading photo ${f.name}:`, err);
+      errors.push(`${f.name}: ${err.message || 'Upload failed'}`);
+    }
+  }
+
+  if (results.length === 0 && errors.length > 0) {
+    throw new Error(errors.join('; '));
+  }
+
+  return results;
 }
 
 export const getSdgGoals = getOfficialSdgsList;

@@ -23,6 +23,7 @@ export const PhotoGalleryEditor: React.FC<PhotoGalleryEditorProps> = ({
 }) => {
   const [photos, setPhotos] = useState<PhotoGalleryItem[]>(initialPhotos);
   const [isUploading, setIsUploading] = useState<boolean>(false);
+  const [uploadProgress, setUploadProgress] = useState<string | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [isDragging, setIsDragging] = useState<boolean>(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -33,31 +34,16 @@ export const PhotoGalleryEditor: React.FC<PhotoGalleryEditorProps> = ({
 
     setErrorMessage(null);
     setIsUploading(true);
+    setUploadProgress(`Processing 1 of ${fileList.length}...`);
 
     try {
-      let newItems: PhotoGalleryItem[] = [];
-      try {
-        newItems = await uploadGalleryPhotos(fileList, photos.length);
-      } catch (uploadErr: any) {
-        // Fallback: direct multipart fetch with both 'files' and 'photos'
-        const formData = new FormData();
-        fileList.forEach((f) => {
-          formData.append('files', f);
-          formData.append('photos', f);
-        });
-        formData.append('start_order', String(photos.length));
-
-        const res = await fetch('/api/gallery/upload-photos', {
-          method: 'POST',
-          body: formData,
-        });
-
-        if (!res.ok) {
-          const errData = await res.json().catch(() => ({}));
-          throw new Error(errData.detail || uploadErr.message || 'Failed to upload photographs.');
+      const newItems = await uploadGalleryPhotos(
+        fileList,
+        photos.length,
+        (completed, total) => {
+          setUploadProgress(`Uploading ${completed} of ${total}...`);
         }
-        newItems = await res.json();
-      }
+      );
 
       setPhotos((prev) => {
         const updated = [...prev, ...newItems].map((item, idx) => ({
@@ -72,6 +58,7 @@ export const PhotoGalleryEditor: React.FC<PhotoGalleryEditorProps> = ({
       setErrorMessage(err.message || 'Failed to upload photographs.');
     } finally {
       setIsUploading(false);
+      setUploadProgress(null);
       if (fileInputRef.current) {
         fileInputRef.current.value = '';
       }
@@ -176,12 +163,12 @@ export const PhotoGalleryEditor: React.FC<PhotoGalleryEditorProps> = ({
           ) : (
             <PlusCircle className="w-3.5 h-3.5" />
           )}
-          <span>{photos.length > 0 ? 'Add More Photos' : 'Upload Photographs'}</span>
+          <span>{uploadProgress || (photos.length > 0 ? 'Add More Photos' : 'Upload Photographs')}</span>
         </button>
         <input
           ref={fileInputRef}
           type="file"
-          accept="image/png,image/jpeg,image/jpg"
+          accept="image/png,image/jpeg,image/jpg,image/webp,.png,.jpg,.jpeg,.webp"
           multiple
           className="hidden"
           onChange={handleFilesSelected}

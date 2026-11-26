@@ -267,7 +267,8 @@ async def parse_csv_table(file: UploadFile = File(...)):
 # ============================================================================
 @router.post("/gallery/upload-photos", response_model=List[PhotoGalleryItem])
 async def upload_gallery_photos(
-    files: List[UploadFile] = File(...),
+    files: Optional[List[UploadFile]] = File(None),
+    photos: Optional[List[UploadFile]] = File(None),
     start_order: int = 0
 ):
     """
@@ -275,11 +276,17 @@ async def upload_gallery_photos(
     Preserves original high-resolution bytes, checks file size safeguards,
     handles EXIF orientation, and generates lightweight previews.
     """
-    if not files:
+    all_files: List[UploadFile] = []
+    if files:
+        all_files.extend(files)
+    if photos:
+        all_files.extend(photos)
+
+    if not all_files:
         raise HTTPException(status_code=400, detail="No files uploaded.")
 
     try:
-        items = await process_multiple_gallery_photos(files, start_order=start_order)
+        items = await process_multiple_gallery_photos(all_files, start_order=start_order)
         return items
     except HTTPException as he:
         raise he
